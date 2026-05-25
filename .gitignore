@@ -13,6 +13,7 @@ coverage/
 # =========================
 # Logs
 # =========================
+.claude/statusline.log
 logs/
 *.log
 npm-debug.log*
