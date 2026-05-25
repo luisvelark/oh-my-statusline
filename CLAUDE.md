@@ -4,24 +4,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a new project — source code and project configuration will be added as the project develops.
+New project with basic structure initialized. Contains custom status line configuration for Claude Code.
 
 ## Local Configuration
 
 ### Permissions
 
 Local permissions are configured in `.claude/settings.local.json`:
+
 - `Bash(chmod +x *)` — allows executing chmod to make files executable
 
 ### Status Line
 
 A custom status line is configured in `.claude/settings.json`. It displays:
+
 - **Model** — the currently active Claude model
 - **Project** — the project directory name
 - **Effort** — the current effort level
 - **Style** — the output style in use
 
 The status line is rendered by `.claude/statusline.sh`:
+
 - Reads JSON from Claude Code's stdin
 - Extracts model, project, effort, and style fields via `jq`
 - Outputs an ANSI-colored status bar (`🔵 model | 🗂 project | ⚡ effort | 🎨 style`)
@@ -29,8 +32,8 @@ The status line is rendered by `.claude/statusline.sh`:
 
 ### Scripts
 
-| Script | Purpose |
-|--------|---------|
+| Script                  | Purpose                                            |
+| ----------------------- | -------------------------------------------------- |
 | `.claude/statusline.sh` | Renders the custom status line in Claude Code's UI |
 
 ## Commands
