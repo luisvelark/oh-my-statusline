@@ -18,21 +18,24 @@ Local permissions are configured in `.claude/settings.local.json`:
 
 A custom status line is configured in `.claude/settings.json`. It displays:
 
-- **Model** — the currently active Claude model
-- **Project** — the project directory name
-- **Effort** — the current effort level
-- **Style** — the output style in use
+- **Project** — the project directory name (`📁 {Project Name}`)
+- **Git Branch** — the current Git branch (`🌿 {Git Branch}`)
+- **Model and Effort** — the active Claude model and its effort level (`🧠 {Model} ({Effort} {Effort Emoji})`)
+- **Output Style** — the current output style (`{Style Emoji} {Style Label}`)
+- **Context** — token window usage percentage and progress bar, with color coding (`📊 Contexto ... {Percentage}%`)
+- **Cost** — estimated USD cost (`💰 ${Cost}`)
+- **Last Prompt** — the most recent user prompt (`└─💬 {Last Prompt}`)
 
 The status line is rendered by `.claude/statusline.sh`:
 
 - Reads JSON from Claude Code's stdin
-- Extracts model, project, effort, and style fields via `jq` or Python
+- Extracts model, project, effort, and style fields via `jq`
 - Handles backup logs from the previous session if stdin is empty
 - Extracts short project names
 - Fetches Git branches
 - Calculates context percentage for the token bar
 - Determines the last prompt from the chat transcript to display in the status line
-- Outputs an ANSI-colored status bar (`🔵 model | 🌿 branch | 🧠 model (effort emoji) | emoji style | 📊 bar%`)
+- The status line displays information categorized above, separated by pipes (`|`). It includes emojis and labels for clarity, with the last prompt appearing on a new line.
 - When run with `--debug`, logs each event with timestamp to `.claude/statusline.log`
 
 ### Scripts

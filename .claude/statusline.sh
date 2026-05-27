@@ -1,64 +1,43 @@
 #!/bin/bash
 
-# ─────────────────────────────────────────────
-# Claude Code Statusline
-# Formato: 📁 proyecto | 🌿 rama | 🧠 modelo (effort emoji) | modo emoji | 📊 barra%
-# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+# Claude Code Statusline — requiere jq
+#
+# Instalar jq:
+#   Linux:  sudo apt install jq   /  sudo dnf install jq  /  sudo pacman -S jq
+#   macOS:  brew install jq
+#   WSL2:   sudo apt install jq
+# ─────────────────────────────────────────────────────────────────────────────
 
 input=$(cat)
 
-# ── Extraer campos con jq (si está) o python3 ──────────────────────────────
-if command -v jq &>/dev/null; then
-  MODEL=$(jq -r '.model.display_name // .model.id // "?"'                          <<< "$input")
-  PROJECT=$(jq -r '.workspace.project_dir // .workspace.current_dir // .cwd // "?"' <<< "$input")
-  EFFORT=$(jq -r '.effort.level // "?"'                                             <<< "$input")
-  STYLE=$(jq -r '.output_style.name // "?"'                                         <<< "$input")
-  CTX_TOKENS=$(jq -r '.context_window.total_input_tokens // 0'                     <<< "$input")
-  CTX_SIZE=$(jq -r '.context_window.context_window_size // 200000'                 <<< "$input")
-  CTX_PCT=$(jq -r '.context_window.used_percentage // "null"'                      <<< "$input")
-  # Extraer la ruta explícita del transcript para no adivinar carpetas
-  TRANSCRIPT_PATH=$(jq -r '.transcript_path // "null"'                            <<< "$input")
-else
-  MODEL=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('model',{}).get('display_name') or d.get('model',{}).get('id') or '?')" "$input" 2>/dev/null)
-  PROJECT=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('workspace',{}).get('project_dir') or d.get('workspace',{}).get('current_dir') or d.get('cwd') or '?')" "$input" 2>/dev/null)
-  EFFORT=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('effort',{}).get('level') or '?')" "$input" 2>/dev/null)
-  STYLE=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('output_style',{}).get('name') or '?')" "$input" 2>/dev/null)
-  CTX_TOKENS=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('context_window',{}).get('total_input_tokens') or 0)" "$input" 2>/dev/null)
-  CTX_SIZE=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('context_window',{}).get('context_window_size') or 200000)" "$input" 2>/dev/null)
-  CTX_PCT=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); v=d.get('context_window',{}).get('used_percentage'); print(v if v is not None else 'null')" "$input" 2>/dev/null)
-  TRANSCRIPT_PATH=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('transcript_path' or 'null'))" "$input" 2>/dev/null)
-fi
-
-[[ -z "$MODEL"      ]] && MODEL="?"
-[[ -z "$PROJECT"    ]] && PROJECT="?"
-[[ -z "$EFFORT"     ]] && EFFORT="?"
-[[ -z "$STYLE"      ]] && STYLE="?"
-[[ -z "$CTX_TOKENS" ]] && CTX_TOKENS=0
-[[ -z "$CTX_SIZE"   ]] && CTX_SIZE=200000
-
-# ── Manejo del Log de Respaldo Híbrido ─────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LOG_FILE="$SCRIPT_DIR/statusline.log"
 
+# ── Verificar jq ───────────────────────────────────────────────────────────
+if ! command -v jq &>/dev/null; then
+  printf "⚠️  statusline: jq no instalado.\n"
+  printf "   Linux/WSL2: sudo apt install jq\n"
+  printf "   macOS:      brew install jq\n"
+  exit 1
+fi
+
+# ── Debug ──────────────────────────────────────────────────────────────────
 if [[ "$1" == "--debug" ]]; then
-  TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
-  echo "$TIMESTAMP: $input" >> "$LOG_FILE"
+  echo "$(date '+%Y-%m-%d %H:%M:%S'): $input" >> "$LOG_FILE"
 fi
 
-# Si la entrada stdin vino vacía (ej. llamado asíncrono), recuperamos el JSON del log anterior
-if [[ "$PROJECT" == "?" && -f "$LOG_FILE" ]]; then
-  raw_line=$(tail -n 1 "$LOG_FILE")
-  saved_input="{${raw_line#*\{}"
-  if command -v jq &>/dev/null; then
-    PROJECT=$(jq -r '.workspace.project_dir // "?"' <<< "$saved_input" 2>/dev/null)
-    TRANSCRIPT_PATH=$(jq -r '.transcript_path // "null"' <<< "$saved_input" 2>/dev/null)
-  else
-    PROJECT=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('workspace',{}).get('project_dir', '?'))" "$saved_input" 2>/dev/null)
-    TRANSCRIPT_PATH=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('transcript_path', 'null'))" "$saved_input" 2>/dev/null)
-  fi
-fi
+# ── Extraer campos ─────────────────────────────────────────────────────────
+MODEL=$(jq -r '.model.display_name // .model.id // "?"'                              <<< "$input")
+PROJECT=$(jq -r '.workspace.project_dir // .workspace.current_dir // .cwd // "?"'   <<< "$input")
+EFFORT=$(jq -r '.effort.level // "?"'                                                <<< "$input")
+STYLE=$(jq -r '.output_style.name // "?"'                                            <<< "$input")
+CTX_TOKENS=$(jq -r '.context_window.total_input_tokens // 0'                        <<< "$input")
+CTX_SIZE=$(jq -r '.context_window.context_window_size // 200000'                    <<< "$input")
+CTX_PCT=$(jq -r '.context_window.used_percentage // "null"'                         <<< "$input")
+COST=$(jq -r '.cost.total_cost_usd // 0'                                            <<< "$input")
+TRANSCRIPT_PATH=$(jq -r '.transcript_path // "null"'                                <<< "$input")
 
-# ── Nombre corto del proyecto ──────────────────────────────────────────────
 PROJECT_NAME="${PROJECT##*/}"
 
 # ── Rama git ───────────────────────────────────────────────────────────────
@@ -66,27 +45,40 @@ GIT_BRANCH=$(git -C "$PROJECT" branch --show-current 2>/dev/null)
 [[ -z "$GIT_BRANCH" ]] && GIT_BRANCH="—"
 
 # ── Porcentaje de contexto ─────────────────────────────────────────────────
-if [[ "$CTX_PCT" == "null" || -z "$CTX_PCT" ]]; then
-  CTX_PCT=$(python3 -c "t=int('${CTX_TOKENS}' or 0); s=int('${CTX_SIZE}' or 200000); print(round((t/s)*100) if s>0 else 0)" 2>/dev/null)
+if [[ "$CTX_PCT" == "null" ]]; then
+  # Calcular desde tokens si used_percentage no está disponible
+  CTX_PCT=$(jq -n "
+    ($CTX_TOKENS | tonumber) as \$t |
+    ($CTX_SIZE   | tonumber) as \$s |
+    if \$s > 0 then ((\$t / \$s) * 100 | round) else 0 end
+  " 2>/dev/null)
 fi
 CTX_PCT=${CTX_PCT:-0}
 
-# ── Barra de progreso (10 bloques) con color ───────────────────────────────
-FILLED=$(python3 -c "print(max(0,min(10,round(${CTX_PCT}/10))))" 2>/dev/null)
+# ── Barra de progreso (10 bloques) ─────────────────────────────────────────
+FILLED=$(jq -n "[$CTX_PCT, 0] | max | [., 100] | min | . / 10 | round" 2>/dev/null)
 FILLED=${FILLED:-0}
 EMPTY=$((10 - FILLED))
 
-BAR_BLOCKS=$(printf '█%.0s' $(seq 1 $FILLED 2>/dev/null) 2>/dev/null)
-EMPTY_BLOCKS=$(printf '░%.0s' $(seq 1 $EMPTY 2>/dev/null) 2>/dev/null)
-[[ ${#BAR_BLOCKS} -ne $FILLED ]]  && BAR_BLOCKS=$(python3 -c "print('█'*${FILLED})")
-[[ ${#EMPTY_BLOCKS} -ne $EMPTY ]] && EMPTY_BLOCKS=$(python3 -c "print('░'*${EMPTY})")
+BAR_BLOCKS=$(printf '█%.0s' $(seq 1 "$FILLED"))
+EMPTY_BLOCKS=$(printf '░%.0s' $(seq 1 "$EMPTY"))
+# Corrección unicode: bash cuenta bytes no caracteres — usar jq para construir la barra
+BAR_BLOCKS=$(jq -rn "[range($FILLED)] | map(\"█\") | join(\"\")"   2>/dev/null)
+EMPTY_BLOCKS=$(jq -rn "[range($EMPTY)]  | map(\"░\") | join(\"\")"   2>/dev/null)
 
-if   [[ $CTX_PCT -ge 85 ]]; then BAR_COLOR="\033[31m"   # 🔴 crítico
-elif [[ $CTX_PCT -ge 60 ]]; then BAR_COLOR="\033[33m"   # 🟡 advertencia
-else                              BAR_COLOR="\033[32m"   # 🟢 normal
+if   [[ $CTX_PCT -ge 85 ]]; then BAR_COLOR="31"   # rojo
+elif [[ $CTX_PCT -ge 60 ]]; then BAR_COLOR="33"   # amarillo
+else                              BAR_COLOR="32"   # verde
 fi
-RESET="\033[0m"
-BAR="${BAR_COLOR}${BAR_BLOCKS}${EMPTY_BLOCKS}${RESET}"
+
+# ── Costo formateado ───────────────────────────────────────────────────────
+COST_FMT=$(jq -rn "$COST | . * 1000 | round | . / 1000 | tostring |
+  if test(\"\\\\.\") then
+    split(\".\") | .[0] + \".\" + (.[1] + \"000\")[0:3]
+  else
+    . + \".000\"
+  end" 2>/dev/null)
+[[ -z "$COST_FMT" ]] && COST_FMT="0.000"
 
 # ── Emojis por effort ──────────────────────────────────────────────────────
 case "${EFFORT,,}" in
@@ -106,70 +98,51 @@ case "${STYLE,,}" in
   *)         STYLE_EMOJI="🎨" ; STYLE_LABEL="$STYLE"    ;;
 esac
 
-# ── Obtener el ÚLTIMO PROMPT ingresado al chat (Corregido para Claude JSONL) ─
-LAST_PROMPT=""
-
-# Estrategia 1: Usar la ruta explícita provista por Claude de forma directa
-if [[ -f "$TRANSCRIPT_PATH" ]]; then
-  SESSION_FILE="$TRANSCRIPT_PATH"
-else
-  # Estrategia 2: Búsqueda recursiva en las subcarpetas si falla la ruta directa
-  TRANSCRIPT_DIR="$HOME/.claude/projects"
-  if [[ -d "$TRANSCRIPT_DIR" ]]; then
-    SESSION_FILE=$(find "$TRANSCRIPT_DIR" -type f -name "*.jsonl" -exec stat -c '%Y %n' {} + 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)
-  fi
+# ── Último prompt del transcript ───────────────────────────────────────────
+LAST_PROMPT="—"
+SESSION_FILE=""
+[[ -f "$TRANSCRIPT_PATH" ]] && SESSION_FILE="$TRANSCRIPT_PATH"
+if [[ -z "$SESSION_FILE" ]]; then
+  SESSION_FILE=$(find "$HOME/.claude/projects" -type f -name "*.jsonl" \
+    -exec stat -c '%Y %n' {} + 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
 fi
-
-# Si encontramos el archivo de sesión, extraemos el último mensaje real del usuario
 if [[ -f "$SESSION_FILE" ]]; then
-  LAST_PROMPT=$(tail -n 100 "$SESSION_FILE" 2>/dev/null | python3 -c "
-import json, sys, re
-
-prompts = []
-
-for line in sys.stdin:
-    line = line.strip()
-    if not line: continue
-    try:
-        data = json.loads(line)
-        
-        # Validar si es una estructura válida del log enviado
-        if isinstance(data, dict) and data.get('type') == 'user':
-            msg_obj = data.get('message', {})
-            content = msg_obj.get('content', '') if isinstance(msg_obj, dict) else ''
-            
-            if content:
-                # 1. Ignorar advertencias del CLI interno (como el local-command-caveat)
-                if '<local-command-caveat>' in content:
-                    continue
-                
-                # 2. Si es un comando de sistema (como /clear), extraer el texto limpio entre tags
-                if '<command-message>' in content:
-                    match = re.search(r'<command-message>(.*?)</command-message>', content, re.DOTALL)
-                    if match:
-                        content = match.group(1)
-                
-                prompts.append(content)
-    except Exception as e:
-        pass
-
-if prompts:
-    # Obtener la última entrada registrada, limpiar saltos de línea y espacios en blanco
-    last = prompts[-1].replace('\n', ' ').strip()
-    # Truncar a 80 caracteres para que no rompa visualmente la barra de estado
-    print(last[:80] + '...' if len(last) > 80 else last)
-" 2>/dev/null)
+  LAST_PROMPT=$(
+    tail -n 100 "$SESSION_FILE" 2>/dev/null \
+    | jq -r 'select(.type == "user")
+        | .message.content
+        | select(. != null and (test("<local-command-caveat>") | not))
+        | if test("<command-message>") then
+            capture("<command-message>(?P<t>.*?)</command-message>"; "s").t
+          else . end' 2>/dev/null \
+    | tail -1 \
+    | tr '\n' ' ' \
+    | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' \
+    | cut -c1-80
+  )
+  [[ ${#LAST_PROMPT} -eq 80 ]] && LAST_PROMPT="${LAST_PROMPT}..."
 fi
-
 [[ -z "$LAST_PROMPT" ]] && LAST_PROMPT="—"
 
-# ── Output final ───────────────────────────────────────────────────────────
-printf "📁 %s | 🌿 %s | \033[94m\033[1m🧠 %s\033[0m (%s %s) | %s %s | 📊 %b %s%%\n └─💬 %s\n" \
+# ── Colores ────────────────────────────────────────────────────────────────
+R="\033[0m"
+C_PROJ="\033[96m"          # cian brillante  → proyecto
+C_GIT="\033[32m"           # verde           → rama git
+C_MODEL="\033[94m\033[1m"  # azul + negrita  → modelo
+C_EFFORT="\033[37m"        # gris blanco     → effort
+C_MODE="\033[95m"          # magenta         → modo
+C_CTX="\033[36m"           # cian tenue      → "contexto"
+C_COST="\033[33m"          # amarillo dorado → costo
+C_PROMPT="\033[90m"        # gris oscuro     → último prompt
+
+# ── Output ─────────────────────────────────────────────────────────────────
+printf "${C_PROJ}📁 %s${R} | ${C_GIT}🌿 %s${R} | ${C_MODEL}🧠 %s${R} ${C_EFFORT}(%s %s)${R} | ${C_MODE}%s %s${R} | ${C_CTX}📊 contexto${R} \033[%sm%s%s\033[0m %s%% | ${C_COST}💰 costo ~\$%s${R} (precios Anthropic)\n${C_PROMPT} └─💬 %s${R}\n" \
   "$PROJECT_NAME" \
   "$GIT_BRANCH" \
   "$MODEL" \
   "$EFFORT" "$EFFORT_EMOJI" \
   "$STYLE_EMOJI" "$STYLE_LABEL" \
-  "$BAR" \
+  "$BAR_COLOR" "$BAR_BLOCKS" "$EMPTY_BLOCKS" \
   "$CTX_PCT" \
+  "$COST_FMT" \
   "$LAST_PROMPT"
