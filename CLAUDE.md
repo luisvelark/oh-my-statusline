@@ -26,8 +26,13 @@ A custom status line is configured in `.claude/settings.json`. It displays:
 The status line is rendered by `.claude/statusline.sh`:
 
 - Reads JSON from Claude Code's stdin
-- Extracts model, project, effort, and style fields via `jq`
-- Outputs an ANSI-colored status bar (`🔵 model | 🗂 project | ⚡ effort | 🎨 style`)
+- Extracts model, project, effort, and style fields via `jq` or Python
+- Handles backup logs from the previous session if stdin is empty
+- Extracts short project names
+- Fetches Git branches
+- Calculates context percentage for the token bar
+- Determines the last prompt from the chat transcript to display in the status line
+- Outputs an ANSI-colored status bar (`🔵 model | 🌿 branch | 🧠 model (effort emoji) | emoji style | 📊 bar%`)
 - When run with `--debug`, logs each event with timestamp to `.claude/statusline.log`
 
 ### Scripts
